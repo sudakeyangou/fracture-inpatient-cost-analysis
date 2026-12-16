@@ -7,6 +7,7 @@ import numpy as np
 
 import fit_adjusted_costs as fit
 from profile_baseline import disease_evidence
+from revision_checks import compare_expenditure, cpi_factors
 from verify_adjusted_costs import column, near
 
 
@@ -54,6 +55,29 @@ def check_model(records, family):
         assert row["mean_ci_low"] <= row["adjusted_mean"] <= row["mean_ci_high"]
 
 
+def check_matched_months(records):
+    years = np.array([record["year"] for record in records])
+    month_index = np.arange(len(records)) % 4
+    months = np.where((years < fit.YEARS[-1]) & (month_index == 0), 11, month_index + 3)
+    costs = np.array([record["cost"] for record in records]) / 10_000
+    costs[months == 11] *= 1.2
+    spec = fit.make_spec(records)
+    design, _ = fit.matrix(records, spec)
+    reference = np.stack([fit.matrix(records, spec, year)[0] for year in fit.YEARS])
+
+    original, matched, constant = compare_expenditure(
+        design, costs, reference, years, months, "A"
+    )
+    assert original["fit_n"] == len(records)
+    assert matched["fit_n"] == constant["fit_n"] == int((months <= 10).sum())
+    assert original["n2020"] > matched["n2020"]
+    assert original["n2025"] == matched["n2025"]
+    assert {row["reference_n"] for row in (original, matched, constant)} == {len(records)}
+    assert original["cny2020"] > matched["cny2020"]
+    near(constant["cny2020"], matched["cny2020"])
+    near(constant["cny2025"], matched["cny2025"] / cpi_factors()[fit.YEARS[-1]])
+
+
 def main():
     assert disease_evidence(["糖尿病"])["diabetes"] == ["糖尿病"]
     assert not disease_evidence(["疑似糖尿病"])["diabetes"]
@@ -62,7 +86,8 @@ def main():
         fit.MODELS = Path(work)
         check_model(records, "gamma")
         check_model(records, "ols")
-    print("Passed synthetic diagnosis, Gamma-log and OLS checks.")
+    check_matched_months(records)
+    print("Passed synthetic diagnosis, Gamma-log, OLS, matched-month and CPI checks.")
 
 
 if __name__ == "__main__":

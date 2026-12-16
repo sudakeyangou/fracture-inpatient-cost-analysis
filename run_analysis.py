@@ -20,6 +20,7 @@ ANALYSIS = (
     "verify_baseline",
     "fit_adjusted_costs",
     "verify_adjusted_costs",
+    "revision_checks",
 )
 
 

@@ -2,7 +2,9 @@
 
 [中文说明](README.zh-CN.md) · [Analysis methods](docs/methods.md) · [Input schema](docs/input-schema.md)
 
-This repository contains the analysis code for a single-hospital study of inpatient costs among adults aged 50 years or older with fractures at prespecified sites. It covers 2020–2024 in full and January–October 2025. The two nested cohorts cover thoracolumbar and hip fractures (A) and additionally distal radius, proximal humerus, and pelvis/sacrum fractures (B). The outcome is the final total cost per admission in nominal Chinese yuan across payment sources.
+This repository contains the hospital analysis code accompanying the revised fracture manuscript. It studies the final total cost per admission across payment sources for adults aged 50 years or older. The manuscript focuses on thoracolumbar and hip fractures (scope A). The extended cohort (scope B) also includes distal radius, proximal humerus, and pelvis/sacrum fractures.
+
+The original annual and within-procedure comparisons use all available months (full years in 2020–2024 and January–October 2025). The revision also compares January–October discharges across all six years, both in nominal CNY and at January–October 2020 prices. The revised abstract highlights the scope A matched-month nominal result.
 
 ## For reviewers
 
@@ -12,8 +14,10 @@ This repository contains the analysis code for a single-hospital study of inpati
 | Define fracture sites, eligibility, and comparable procedures | [screen_two_scopes.py](scripts/screen_two_scopes.py), [clinical_text.py](scripts/clinical_text.py) |
 | Summarize case mix and classify documented subtypes | [profile_baseline.py](scripts/profile_baseline.py), [baseline_subtypes.py](scripts/baseline_subtypes.py) |
 | Fit overall and same-procedure models, standardize annual means, and run sensitivity analyses | [fit_adjusted_costs.py](scripts/fit_adjusted_costs.py) |
+| Refit the matched-month models with and without CPI adjustment and build Tables R4–R6 | [revision_checks.py](scripts/revision_checks.py) |
 | Independently check cohort summaries, baseline tables, and model estimates | [verify_two_scopes.py](scripts/verify_two_scopes.py), [verify_baseline.py](scripts/verify_baseline.py), [verify_adjusted_costs.py](scripts/verify_adjusted_costs.py) |
-| Generate the adjusted-cost figures | [plot_costs.py](scripts/plot_costs.py) |
+| Independently check Table R5 and two Table S7 analyses in R | [verify_revision.R](scripts/verify_revision.R) |
+| Generate manuscript Figure 7 and the original cost figures | [plot_revision_figure.R](scripts/plot_revision_figure.R), [plot_costs.py](scripts/plot_costs.py) |
 
 ## Run the code
 
@@ -24,7 +28,7 @@ python -m pip install -r requirements.txt
 python run_analysis.py --check
 ```
 
-The check uses constructed diagnoses, procedures, and simulated costs. It exercises screening boundaries and independently checks standardized predictions from both Gamma-log and OLS models. It needs no hospital files.
+The check uses constructed diagnoses, procedures, and simulated costs. It exercises screening boundaries, standardized predictions for Gamma-log and OLS models, and the matched-month and CPI calculations. It needs no hospital files.
 
 With authorized local access to the three original XLS files, run the complete study pipeline using a separate empty output directory.
 
@@ -32,9 +36,32 @@ With authorized local access to the three original XLS files, run the complete s
 python run_analysis.py --data-dir "<hospital-input-directory>" --run-dir "<empty-output-directory>"
 ```
 
-The runner extracts data, screens both cohorts, builds baseline tables, fits the adjusted models, and checks the outputs. It expects the original study exports and checks the cohort sizes and model families. Add `--figures` to render the two Chinese-language cost figures. The figure script uses an installed Simplified Chinese font, or a font file specified in `FRACTURE_PLOT_FONT`.
+The runner extracts data, screens both cohorts, builds baseline tables, fits the models, and checks the outputs. It expects the original study exports and checks the cohort sizes and model families. The principal output folders are under `results/`.
 
-Outputs are written to `results/screening`, `results/baseline`, and `results/adjusted` within the run directory. The last folder contains `调整后年度费用.csv` (annual costs), `2025相对2020比较.csv` (endpoint contrasts), and `稳健性检查.csv` (sensitivity analyses). Calculations and intermediate output checks are also available in machine-readable form under `intermediate`.
+| Output path | Content |
+| --- | --- |
+| `screening/`, `baseline/` | Screening decisions, descriptive costs, and baseline tables |
+| `adjusted/调整后年度费用.csv` | Annual costs for the original periods |
+| `adjusted/2025相对2020比较.csv` | Original endpoint comparisons, including the procedure groups |
+| `adjusted/稳健性检查.csv` | Original sensitivity analyses, including the Table S7 models |
+| `adjusted/各年分析覆盖.csv` | Yearly coverage of the documented-evidence subgroup for Table S8 |
+| `revision/hospital_expenditure_sensitivity.csv` | Table R4 comparisons for both scopes |
+| `revision/hospital_documentation_by_year.csv` | Table R5 and yearly coverage of recorded osteoporosis and low-energy injury |
+| `revision/hospital_flow_by_year.csv` | Table R6 screening counts and insufficient-information percentages |
+| `revision/price_index_Jan_Oct.csv` | Chained national all-items CPI, with January–October 2020 equal to 100 |
+
+Add `--figures` to the Python command for the two original Chinese-language cost figures. They use an installed Simplified Chinese font or a font file specified in `FRACTURE_PLOT_FONT`.
+
+### R checks and manuscript Figure 7
+
+Use the same local run directory from the Python command. The verification script uses base R. Figure 7 requires `ggplot2`, `patchwork`, `scales`, and `ragg`, plus Cairo support for PDF output. The R scripts were checked with R 4.6.1.
+
+```sh
+Rscript scripts/verify_revision.R "<run-directory>"
+Rscript scripts/plot_revision_figure.R "<run-directory>"
+```
+
+Figure 7 is written to `results/revision/figures/` as PDF, PNG, and TIFF.
 
 ## Data access
 
